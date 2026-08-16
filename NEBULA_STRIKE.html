@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>NEBULA STRIKE - by LazyGenius771</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none}
+html,body{width:100%;height:100%;overflow:hidden;background:#02030b;font-family:Arial,sans-serif}
+canvas{display:block;width:100%;height:100%}
+#menu{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 25%,#42209c66,transparent 35%),radial-gradient(circle at 15% 80%,#00bfff22,transparent 30%),linear-gradient(145deg,#02030d,#0a031d,#02030c)}
+.menuBox{width:min(92%,650px);padding:38px 25px 30px;text-align:center;border-radius:32px;background:linear-gradient(145deg,#ffffff16,#ffffff04);border:1px solid #ffffff2b;box-shadow:0 25px 100px #000c,0 0 60px #703cff22;backdrop-filter:blur(14px)}
+.miniTitle{color:#71eaff;font-size:12px;letter-spacing:5px;font-weight:bold;margin-bottom:16px}
+.title{color:white;font-size:clamp(50px,13vw,95px);line-height:.82;font-weight:1000;letter-spacing:3px;text-shadow:0 0 10px #643cff,0 0 30px #00d9ff,5px 5px #ff286c}
+.author{color:#d8e7ff;font-size:17px;letter-spacing:2px;margin-top:18px}
+.description{max-width:460px;margin:25px auto;color:#c8d5eb;line-height:1.6;font-size:15px}
+.tags{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-bottom:26px}
+.tag{color:#eef6ff;padding:8px 12px;border-radius:12px;background:#ffffff0c;border:1px solid #ffffff20;font-size:12px}
+#startButton{border:0;padding:17px 55px;border-radius:50px;color:white;font-size:20px;font-weight:900;letter-spacing:1px;cursor:pointer;background:linear-gradient(100deg,#00bde9,#6942ff,#ff2773);box-shadow:0 6px 0 #251c58,0 0 35px #704cff55}
+#startButton:active{transform:translateY(5px);box-shadow:0 1px 0 #251c58}
+.help{margin-top:20px;color:#8998b1;font-size:12px;line-height:1.7}
+#hud{display:none;position:fixed;inset:0;z-index:5;pointer-events:none;color:white;text-shadow:0 2px 6px #000}
+#score{position:absolute;top:15px;left:50%;transform:translateX(-50%);font-size:35px;font-weight:900}
+#lives{position:absolute;top:17px;left:17px;font-size:18px;font-weight:bold}
+#best{position:absolute;top:47px;left:18px;color:#a9b7cc;font-size:12px}
+#level{position:absolute;top:18px;right:18px;color:#76eaff;font-weight:bold;font-size:14px}
+#controls{display:none;position:fixed;z-index:8;bottom:14px;left:0;width:100%;justify-content:space-between;padding:0 15px;pointer-events:none}
+.controlGroup{display:flex;gap:9px}
+.control{width:60px;height:60px;border-radius:50%;border:1px solid #ffffff38;background:#050a19dd;color:white;font-size:18px;font-weight:bold;pointer-events:auto}
+@media(max-width:800px){#controls{display:flex}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><div id="score">0</div><div id="lives">LIVES: 3</div><div id="best">BEST 0</div><div id="level">SECTOR 1</div></div>
+<div id="controls"><div class="controlGroup"><button class="control" id="leftBtn">LEFT</button><button class="control" id="rightBtn">RIGHT</button></div><div class="controlGroup"><button class="control" id="fireBtn">FIRE</button></div></div>
+<div id="menu"><div class="menuBox">
+<div class="miniTitle">DEEP SPACE ARCADE</div>
+<div class="title">NEBULA<br>STRIKE</div>
+<div class="author">-by LazyGenius771</div>
+<div class="description" id="description">The galaxy is under attack.<br>Pilot your ship through enemy formations, collect powerful upgrades and survive deadly boss encounters.<br><br><b>Reach 1000 points to meet your first boss.</b></div>
+<div class="tags"><div class="tag">NEBULA</div><div class="tag">ENEMIES</div><div class="tag">BOSSES</div><div class="tag">POWERS</div><div class="tag">EXPLOSIONS</div></div>
+<button id="startButton">START MISSION</button>
+<div class="help">PC: A / D or LEFT / RIGHT to move • SPACE / Z to fire<br>Mobile: use the buttons</div>
+</div></div>
+<script>
+const canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
+let W=innerWidth,H=innerHeight;canvas.width=W;canvas.height=H;
+addEventListener("resize",()=>{W=innerWidth;H=innerHeight;canvas.width=W;canvas.height=H;if(player){player.y=H-90;player.x=Math.max(25,Math.min(W-25,player.x))}});
+const menu=document.getElementById("menu"),hud=document.getElementById("hud"),scoreUI=document.getElementById("score"),livesUI=document.getElementById("lives"),bestUI=document.getElementById("best"),levelUI=document.getElementById("level"),startButton=document.getElementById("startButton"),description=document.getElementById("description");
+let running=false,score=0,lives=3,sector=1,best=Number(localStorage.getItem("nebulaStrikeBest"))||0,player=null,bullets=[],enemies=[],particles=[],stars=[],powerups=[],boss=null,bossBullets=[],nextBossScore=1000,bossNumber=0,bossPowerupsSpawned=0,normalPowerupsSpawned=0,normalPowerTimer=0,spawnTimer=0,activePower="none",powerTimer=0,keys={},lastTime=0;
+for(let i=0;i<180;i++)stars.push({x:Math.random()*W,y:Math.random()*H,size:.5+Math.random()*2,speed:.4+Math.random()*1.7});
+
+function startGame(){running=true;score=0;lives=3;sector=1;bullets=[];enemies=[];particles=[];powerups=[];bossBullets=[];boss=null;nextBossScore=1000;bossNumber=0;bossPowerupsSpawned=0;normalPowerupsSpawned=0;normalPowerTimer=0;spawnTimer=0;activePower="none";powerTimer=0;player={x:W/2,y:H-90,width:42,height:55,speed:6,cooldown:0};scoreUI.textContent="0";updateLives();bestUI.textContent="BEST "+best;levelUI.textContent="SECTOR 1";menu.style.display="none";hud.style.display="block";lastTime=performance.now();requestAnimationFrame(loop)}
+startButton.addEventListener("click",startGame);
+
+addEventListener("keydown",e=>{keys[e.key]=true;if(e.key===" "||e.key==="z"||e.key==="Z"){e.preventDefault();keys.fire=true}});
+addEventListener("keyup",e=>{keys[e.key]=false;if(e.key===" "||e.key==="z"||e.key==="Z")keys.fire=false});
+function holdButton(id,key){const b=document.getElementById(id),down=e=>{e.preventDefault();keys[key]=true},up=e=>{e.preventDefault();keys[key]=false};["touchstart","mousedown"].forEach(x=>b.addEventListener(x,down,{passive:false}));["touchend","touchcancel","mouseup","mouseleave"].forEach(x=>b.addEventListener(x,up,{passive:false}))}
+holdButton("leftBtn","mobileLeft");holdButton("rightBtn","mobileRight");holdButton("fireBtn","mobileFire");
+
+function drawBackground(){let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,"#020313");g.addColorStop(.5,"#09051e");g.addColorStop(1,"#02030e");ctx.fillStyle=g;ctx.fillRect(0,0,W,H);let n=ctx.createRadialGradient(W*.22,H*.42,10,W*.22,H*.42,W*.6);n.addColorStop(0,"rgba(130,30,230,.18)");n.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=n;ctx.fillRect(0,0,W,H);let n2=ctx.createRadialGradient(W*.8,H*.25,10,W*.8,H*.25,W*.42);n2.addColorStop(0,"rgba(0,190,255,.13)");n2.addColorStop(1,"rgba(0,0,0,0)");ctx.fillStyle=n2;ctx.fillRect(0,0,W,H)}
+function updateStars(dt){for(const s of stars){s.y+=s.speed*dt*.08;if(s.y>H){s.y=-5;s.x=Math.random()*W}}}
+function drawStars(){for(const s of stars){ctx.fillStyle="rgba(255,255,255,"+(.3+s.size*.23)+")";ctx.beginPath();ctx.arc(s.x,s.y,s.size,0,Math.PI*2);ctx.fill()}}
+
+function drawPlayer(){if(!player)return;ctx.save();ctx.translate(player.x,player.y);let glow=ctx.createRadialGradient(0,25,2,0,25,38);glow.addColorStop(0,"rgba(0,240,255,.9)");glow.addColorStop(1,"rgba(0,100,255,0)");ctx.fillStyle=glow;ctx.fillRect(-42,0,84,70);if(activePower==="shield"){ctx.strokeStyle="#42eaff";ctx.lineWidth=4;ctx.shadowBlur=20;ctx.shadowColor="#00eaff";ctx.beginPath();ctx.arc(0,0,43,0,Math.PI*2);ctx.stroke();ctx.shadowBlur=0}ctx.fillStyle="#00eaff";ctx.beginPath();ctx.moveTo(-9,20);ctx.lineTo(0,45+Math.random()*8);ctx.lineTo(9,20);ctx.closePath();ctx.fill();ctx.fillStyle="#2469db";ctx.beginPath();ctx.moveTo(-5,-18);ctx.lineTo(-28,23);ctx.lineTo(-8,17);ctx.lineTo(0,3);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(5,-18);ctx.lineTo(28,23);ctx.lineTo(8,17);ctx.lineTo(0,3);ctx.closePath();ctx.fill();let body=ctx.createLinearGradient(-20,0,20,0);body.addColorStop(0,"#b9e8ff");body.addColorStop(.5,"#fff");body.addColorStop(1,"#68c9ff");ctx.fillStyle=body;ctx.beginPath();ctx.moveTo(0,-31);ctx.lineTo(13,17);ctx.lineTo(0,29);ctx.lineTo(-13,17);ctx.closePath();ctx.fill();ctx.fillStyle="#172c6b";ctx.beginPath();ctx.ellipse(0,-10,7,13,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle="#72edff";ctx.lineWidth=2;ctx.stroke();ctx.restore()}
+function shoot(){if(player.cooldown>0)return;let count=activePower==="triple"?3:1;for(let i=0;i<count;i++){let offset=count===3?(i-1)*14:0;bullets.push({x:player.x+offset,y:player.y-32,speed:11,width:4,height:18})}player.cooldown=activePower==="rapid"?55:150}
+function drawBullet(b){ctx.shadowBlur=15;ctx.shadowColor="#00eaff";ctx.fillStyle="#66f7ff";ctx.fillRect(b.x-b.width/2,b.y,b.width,b.height);ctx.shadowBlur=0}
+
+function spawnEnemy(){let heavy=Math.random()<.25;enemies.push({type:heavy?"heavy":"normal",x:35+Math.random()*(W-70),y:-60,width:heavy?62:42,height:heavy?55:42,speed:heavy?1+sector*.08:1.5+sector*.12,hp:heavy?2:1})}
+function drawNormalEnemy(e){ctx.save();ctx.translate(e.x,e.y);ctx.shadowBlur=15;ctx.shadowColor="#ff2f70";ctx.fillStyle="#a51d5c";ctx.beginPath();ctx.moveTo(-7,-8);ctx.lineTo(-28,18);ctx.lineTo(-6,13);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(7,-8);ctx.lineTo(28,18);ctx.lineTo(6,13);ctx.closePath();ctx.fill();ctx.fillStyle="#ef376d";ctx.beginPath();ctx.moveTo(0,24);ctx.lineTo(17,-13);ctx.lineTo(0,-22);ctx.lineTo(-17,-13);ctx.closePath();ctx.fill();ctx.fillStyle="#fff36b";ctx.beginPath();ctx.arc(0,-7,5,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.restore()}
+function drawHeavyEnemy(e){ctx.save();ctx.translate(e.x,e.y);ctx.shadowBlur=20;ctx.shadowColor="#8b43ff";ctx.fillStyle="#6936a8";ctx.beginPath();ctx.moveTo(-30,0);ctx.lineTo(-18,-25);ctx.lineTo(18,-25);ctx.lineTo(30,0);ctx.lineTo(18,25);ctx.lineTo(-18,25);ctx.closePath();ctx.fill();ctx.fillStyle="#d052ff";ctx.fillRect(-18,-7,36,14);ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(-9,0,4,0,Math.PI*2);ctx.arc(9,0,4,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.restore()}
+
+const powerNames={shield:"🛡️ SHIELD",rapid:"🔥 RAPID FIRE",triple:"🔱 TRIPLE SHOT",boost:"DOUBLE SCORE"};
+const powerColors={shield:"#38dcff",rapid:"#ff4545",triple:"#bf55ff",boost:"#ffd32d"};
+const powerSymbols={shield:"🛡️",rapid:"🔥",triple:"🔱",boost:"$"};
+function spawnPowerUp(type=null){const types=["shield","rapid","triple","boost"];if(!type)type=types[Math.floor(Math.random()*types.length)];powerups.push({x:45+Math.random()*(W-90),y:-40,width:54,height:54,size:27,type,speed:1.7})}
+function drawPowerUp(p){ctx.save();ctx.translate(p.x,p.y);ctx.shadowBlur=25;ctx.shadowColor=powerColors[p.type];ctx.fillStyle=powerColors[p.type];ctx.beginPath();ctx.arc(0,0,p.size,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle="#07101e";ctx.font="bold 22px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(powerSymbols[p.type],0,1);ctx.restore()}
+function activatePower(type){activePower=type;powerTimer=5000}
+function updatePowerUps(dt){for(let i=powerups.length-1;i>=0;i--){const p=powerups[i];p.y+=p.speed;if(collision(player,p)){activatePower(p.type);powerups.splice(i,1);continue}if(p.y>H+60)powerups.splice(i,1)}if(powerTimer>0){powerTimer-=dt;if(powerTimer<=0){powerTimer=0;activePower="none"}}}
+
+function spawnBoss(){bossNumber++;bossPowerupsSpawned=0;const hp=100+(bossNumber-1)*35;boss={x:W/2,y:-130,width:130,height:90,hp:hp,maxHp:hp,speed:1.7+bossNumber*.15,direction:Math.random()<.5?-1:1,shootTimer:0,powerTimer:0,entering:true};bossBullets=[]}
+function drawBoss(){if(!boss)return;const b=boss;ctx.save();ctx.translate(b.x,b.y);ctx.shadowBlur=30;ctx.shadowColor="#ff245f";ctx.fillStyle="#641b69";ctx.beginPath();ctx.moveTo(-35,-15);ctx.lineTo(-70,45);ctx.lineTo(-20,28);ctx.closePath();ctx.fill();ctx.beginPath();ctx.moveTo(35,-15);ctx.lineTo(70,45);ctx.lineTo(20,28);ctx.closePath();ctx.fill();ctx.fillStyle="#d92867";ctx.beginPath();ctx.moveTo(0,50);ctx.lineTo(48,0);ctx.lineTo(35,-40);ctx.lineTo(0,-52);ctx.lineTo(-35,-40);ctx.lineTo(-48,0);ctx.closePath();ctx.fill();ctx.fillStyle="#160e42";ctx.beginPath();ctx.arc(0,-8,22,0,Math.PI*2);ctx.fill();ctx.fillStyle="#ffe64d";ctx.beginPath();ctx.arc(-15,8,7,0,Math.PI*2);ctx.arc(15,8,7,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.restore();const barWidth=Math.min(W*.72,500),barX=W/2-barWidth/2,barY=78;ctx.fillStyle="#101522";ctx.fillRect(barX,barY,barWidth,16);ctx.fillStyle="#ff315d";ctx.fillRect(barX,barY,barWidth*Math.max(0,boss.hp/boss.maxHp),16);ctx.strokeStyle="#ffffff55";ctx.strokeRect(barX,barY,barWidth,16);ctx.fillStyle="white";ctx.font="bold 13px Arial";ctx.textAlign="center";ctx.fillText("BOSS "+bossNumber,W/2,barY-9)}
+function bossShoot(){if(!boss)return;bossBullets.push({x:boss.x,y:boss.y+45,width:11,height:20,speed:4.5+bossNumber*.2});if(Math.random()<.25){bossBullets.push({x:boss.x-35,y:boss.y+30,width:9,height:18,speed:5});bossBullets.push({x:boss.x+35,y:boss.y+30,width:9,height:18,speed:5})}}
+function updateBoss(dt){if(!boss)return;if(boss.entering){boss.y+=1.5;if(boss.y>=125){boss.y=125;boss.entering=false}return}boss.x+=boss.speed*boss.direction;if(boss.x<85||boss.x>W-85)boss.direction*=-1;boss.shootTimer+=dt;if(boss.shootTimer>Math.max(420,850-bossNumber*40)){bossShoot();boss.shootTimer=0}boss.powerTimer+=dt;if(bossPowerupsSpawned<2&&boss.powerTimer>=(bossNumber===1?3500:3000)){spawnPowerUp();bossPowerupsSpawned++;boss.powerTimer=0}for(let i=bossBullets.length-1;i>=0;i--){const b=bossBullets[i];b.y+=b.speed;if(collision(player,b)){bossBullets.splice(i,1);explosion(player.x,player.y);if(activePower!=="shield"){lives--;updateLives();if(lives<=0){gameOver();return}}continue}if(b.y>H+40)bossBullets.splice(i,1)}for(let i=bullets.length-1;i>=0;i--){const b=bullets[i];if(collision(b,boss)){bullets.splice(i,1);boss.hp--;explosion(b.x,b.y);if(boss.hp<=0){defeatBoss();return}}}}
+function defeatBoss(){if(!boss)return;for(let i=0;i<6;i++)explosion(boss.x+(Math.random()-.5)*100,boss.y+(Math.random()-.5)*70);score+=100;boss=null;bossBullets=[];nextBossScore+=1000;sector++;normalPowerupsSpawned=0;normalPowerTimer=0}
+
+function explosion(x,y){for(let i=0;i<22;i++)particles.push({x:x,y:y,vx:(Math.random()-.5)*7,vy:(Math.random()-.5)*7,life:300+Math.random()*500,size:2+Math.random()*5})}
+function updateParticles(dt){for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.x+=p.vx;p.y+=p.vy;p.vx*=.98;p.vy*=.98;p.life-=dt;if(p.life<=0)particles.splice(i,1)}}
+function drawParticles(){for(const p of particles){ctx.globalAlpha=Math.max(0,p.life/650);ctx.fillStyle=Math.random()<.5?"#ff4b37":"#ffd447";ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1}
+function collision(a,b){return Math.abs(a.x-b.x)<(a.width+b.width)/2&&Math.abs(a.y-b.y)<(a.height+b.height)/2}
+function updateLives(){let text="";for(let i=0;i<3;i++)text+=i<lives?"♥ ":"♡ ";livesUI.textContent="LIVES: "+text}
+
+function update(dt){
+updateStars(dt);updateParticles(dt);updatePowerUps(dt);
+if(keys["ArrowLeft"]||keys.a||keys.A||keys.mobileLeft)player.x-=player.speed;
+if(keys["ArrowRight"]||keys.d||keys.D||keys.mobileRight)player.x+=player.speed;
+player.x=Math.max(25,Math.min(W-25,player.x));
+if(keys.fire||keys.mobileFire)shoot();if(player.cooldown>0)player.cooldown-=dt;
+for(let i=bullets.length-1;i>=0;i--){bullets[i].y-=bullets[i].speed;if(bullets[i].y<-40)bullets.splice(i,1)}
+if(!boss&&score>=nextBossScore)spawnBoss();
+if(!boss){normalPowerTimer+=dt;if(normalPowerupsSpawned<2&&normalPowerTimer>=8000){spawnPowerUp();normalPowerupsSpawned++;normalPowerTimer=0}spawnTimer+=dt;const delay=Math.max(300,850-sector*40);if(spawnTimer>=delay){spawnEnemy();spawnTimer=0}}for(let i=enemies.length-1;i>=0;i--){const e=enemies[i];e.y+=e.speed;let destroyed=false;for(let j=bullets.length-1;j>=0;j--){const b=bullets[j];if(collision(b,e)){bullets.splice(j,1);e.hp--;explosion(b.x,b.y);if(e.hp<=0){let points=e.type==="heavy"?30:10;if(activePower==="boost")points*=2;score+=points;enemies.splice(i,1);destroyed=true}break}}if(destroyed)continue;if(collision(player,e)){enemies.splice(i,1);explosion(player.x,player.y);if(activePower!=="shield"){lives--;updateLives();if(lives<=0){gameOver();return}}continue}if(e.y>H+80)enemies.splice(i,1)}updateBoss(dt);sector=Math.max(1,1+Math.floor(score/500));scoreUI.textContent=score;if(activePower!=="none")levelUI.textContent=powerNames[activePower]+" • "+Math.ceil(powerTimer/1000)+"s";else if(boss)levelUI.textContent="BOSS FIGHT";else levelUI.textContent="SECTOR "+sector}
+
+function render(){drawBackground();drawStars();for(const b of bullets)drawBullet(b);for(const e of enemies)e.type==="normal"?drawNormalEnemy(e):drawHeavyEnemy(e);for(const p of powerups)drawPowerUp(p);for(const b of bossBullets){ctx.shadowBlur=18;ctx.shadowColor="#ff315d";ctx.fillStyle="#ff315d";ctx.fillRect(b.x-b.width/2,b.y,b.width,b.height);ctx.shadowBlur=0}drawBoss();drawParticles();drawPlayer()}
+function loop(now){if(!running)return;let dt=now-lastTime;lastTime=now;if(dt>40)dt=40;update(dt);render();requestAnimationFrame(loop)}
+function gameOver(){running=false;if(score>best){best=score;localStorage.setItem("nebulaStrikeBest",best)}hud.style.display="none";menu.style.display="flex";description.innerHTML=`<strong style="color:#ff3f75;font-size:26px">MISSION FAILED</strong><br><br>Score: <b>${score}</b> &nbsp; • &nbsp; Sector: <b>${sector}</b><br><br>Best Score: <b>${best}</b><br><br>The galaxy is waiting for you.`;startButton.textContent="PLAY AGAIN"}
+bestUI.textContent="BEST "+best;drawBackground();drawStars();
+</script>
+</body>
+</html>
